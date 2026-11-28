@@ -8,12 +8,20 @@ const parsePositiveInt = (value: string | undefined, fallback: number): number =
   return Number.isNaN(parsed) || parsed < 0 ? fallback : parsed;
 };
 
+const parseBoolean = (value: string | undefined, fallback: boolean): boolean => {
+  if (value === undefined) return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  return fallback;
+};
+
 export const env = {
   PORT: Number(process.env.PORT) || 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
   DATABASE_URL: process.env.DATABASE_URL || '',
-  CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:3001',
-  ENABLE_CRON: (process.env.ENABLE_CRON ?? 'true').toLowerCase() !== 'false',
+  CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:3000',
+  ENABLE_CRON: parseBoolean(process.env.ENABLE_CRON, true),
   CRON_SCHEDULE: process.env.CRON_SCHEDULE || '0 0 * * *',
   REMINDER_WINDOW_DAYS: parsePositiveInt(process.env.REMINDER_WINDOW_DAYS, 7),
   CRON_TIMEZONE: process.env.CRON_TIMEZONE || undefined,
