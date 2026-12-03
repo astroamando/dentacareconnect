@@ -1,0 +1,183 @@
+import prisma from '../config/prisma';
+import { env } from '../config/env';
+
+export interface UnresponsiveQueryFilters {
+  thresholdDays?: number;
+  dentistName?: string;
+}
+
+export interface UnresponsivePatientItem {
+  procedureId: string;
+  procedureName: string;
+  procedureCode: string | null;
+  dentistName: string | null;
+  procedureDate: Date;
+  nextControlDate: Date;
+  procedureStatus: string;
+  patient: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    documentId: string | null;
+    email: string | null;
+    phone: string;
+    whatsappNumber: string | null;
+  };
+  firstNotificationSentAt: Date;
+  lastNotificationSentAt: Date;
+  totalRemindersSent: number;
+  channelsAttempted: string[];
+  daysSinceFirstNotification: number;
+  daysOverdueControl: number;
+  urgencyLevel: 'MODERATE' | 'HIGH' | 'CRITICAL';
+}
+
+export class UnresponsiveService {
+  /**
+   * TSK-401: Query patients who received at least one notification (SENT/DELIVERED)
+   * at least `thresholdDays` (default: 5) ago and still have NO scheduled/confirmed/completed appointment.
+   */
+  static async detectUnresponsivePatients(filters?: UnresponsiveQueryFilters) {
+    const thresholdDays = filters?.thresholdDays ?? env.UNRESPONSIVE_THRESHOLD_DAYS;
+    const now = new Date();
+    const cutoffDate = new Date(now.getTime() - thresholdDays * 24 * 60 * 60 * 1000);
+
+    const candidateProcedures = await prisma.procedure.findMany({
+      where: {
+        // Procedure is still open (not yet scheduled, completed, or cancelled)
+        status: {
+          in: ['PENDING', 'NOTIFIED'],
+        },
+        ...(filters?.dentistName && {
+          dentistName: {
+            contains: filters.dentistName,
+            mode: 'insensitive',
+          },
+        }),
+        // Exclude any procedure that already has an active or completed appointment
+        appointments: {
+          none: {
+            status: {
+              in: ['SCHEDULED', 'CONFIRMED', 'COMPLETED'],
+            },
+          },
+        },
+        // Must have at least one successful notification dispatched >= thresholdDays ago
+        reminders: {
+          some: {
+            status: {
+              in: ['SENT', 'DELIVERED'],
+            },
+            createdAt: {
+              lte: cutoffDate,
+            },
+          },
+        },
+      },
+      include: {
+        patient: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            documentId: true,
+            email: true,
+            phone: true,
+            whatsappNumber: true,
+          },
+        },
+        reminders: {
+          where: {
+            status: {
+              in: ['SENT', 'DELIVERED'],
+            },
+          },
+          orderBy: {
+            createdAt: 'asc',
+          },
+        },
+      },
+      orderBy: {
+        nextControlDate: 'asc',
+      },
+    });
+
+    const unresponsiveList: UnresponsivePatientItem[] = [];
+
+    for (const proc of candidateProcedures) {
+      if (!proc.reminders || proc.reminders.length === 0) {
+        continue;
+      }
+
+      const firstReminder = proc.reminders[0];
+      const lastReminder = proc.reminders[proc.reminders.length - 1];
+
+      const firstSentAt = firstReminder.sentAt ?? firstReminder.createdAt;
+      const lastSentAt = lastReminder.sentAt ?? lastReminder.createdAt;
+
+      // Double-check exact elapsed time using sentAt (or createdAt fallback)
+      if (firstSentAt > cutoffDate) {
+        continue;
+      }
+
+      const daysSinceFirstNotification = Math.floor(
+        (now.getTime() - firstSentAt.getTime()) / (1000 * 60 * 60 * 24)
+      );
+
+      const daysOverdueControl = Math.floor(
+        (now.getTime() - proc.nextControlDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
+
+      const channelsAttempted = Array.from(
+        new Set(proc.reminders.map((r) => String(r.channel)))
+      );
+
+      let urgencyLevel: 'MODERATE' | 'HIGH' | 'CRITICAL' = 'MODERATE';
+      if (daysSinceFirstNotification >= thresholdDays + 7 || daysOverdueControl >= 7) {
+        urgencyLevel = 'CRITICAL';
+      } else if (daysSinceFirstNotification >= thresholdDays + 3 || daysOverdueControl >= 2) {
+        urgencyLevel = 'HIGH';
+      }
+
+      unresponsiveList.push({
+        procedureId: proc.id,
+        procedureName: proc.procedureName,
+        procedureCode: proc.procedureCode ?? null,
+        dentistName: proc.dentistName ?? null,
+        procedureDate: proc.procedureDate,
+        nextControlDate: proc.nextControlDate,
+        procedureStatus: String(proc.status),
+        patient: proc.patient,
+        firstNotificationSentAt: firstSentAt,
+        lastNotificationSentAt: lastSentAt,
+        totalRemindersSent: proc.reminders.length,
+        channelsAttempted,
+        daysSinceFirstNotification,
+        daysOverdueControl,
+        urgencyLevel,
+      });
+    }
+
+    // Sort by highest elapsed days without response first
+    unresponsiveList.sort(
+      (a, b) => b.daysSinceFirstNotification - a.daysSinceFirstNotification
+    );
+
+    const summary = {
+      thresholdDays,
+      cutoffTimestamp: cutoffDate.toISOString(),
+      evaluatedAt: now.toISOString(),
+      totalUnresponsivePatients: unresponsiveList.length,
+      byUrgency: {
+        CRITICAL: unresponsiveList.filter((i) => i.urgencyLevel === 'CRITICAL').length,
+        HIGH: unresponsiveList.filter((i) => i.urgencyLevel === 'HIGH').length,
+        MODERATE: unresponsiveList.filter((i) => i.urgencyLevel === 'MODERATE').length,
+      },
+    };
+
+    return {
+      summary,
+      patients: unresponsiveList,
+    };
+  }
+}
