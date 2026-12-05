@@ -1,8 +1,12 @@
+<<<<<<< HEAD
 import {
   TreatmentStatus,
   AppointmentStatus,
   ReminderStatus,
 } from '@prisma/client';
+=======
+import { AppointmentStatus, ReminderStatus, TreatmentStatus } from '@prisma/client';
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
 import prisma from '../config/prisma';
 import { env } from '../config/env';
 
@@ -46,7 +50,11 @@ export class UnresponsiveService {
     const now = new Date();
     const cutoffDate = new Date(now.getTime() - thresholdDays * 24 * 60 * 60 * 1000);
 
+<<<<<<< HEAD
     const candidateTreatments = await prisma.patientProcedure.findMany({
+=======
+    const candidateProcedures = await prisma.patientProcedure.findMany({
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
       where: {
         status: {
           in: [TreatmentStatus.PENDING_FOLLOWUP, TreatmentStatus.OVERDUE],
@@ -73,11 +81,15 @@ export class UnresponsiveService {
         reminders: {
           some: {
             status: {
+<<<<<<< HEAD
               in: [
                 ReminderStatus.SENT,
                 ReminderStatus.DELIVERED,
                 ReminderStatus.READ,
               ],
+=======
+              in: [ReminderStatus.SENT, ReminderStatus.DELIVERED, ReminderStatus.READ],
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
             },
             createdAt: {
               lte: cutoffDate,
@@ -86,16 +98,6 @@ export class UnresponsiveService {
         },
       },
       include: {
-        patient: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true,
-            preferredChannel: true,
-          },
-        },
         procedure: {
           select: {
             name: true,
@@ -108,14 +110,43 @@ export class UnresponsiveService {
             lastName: true,
           },
         },
+        patient: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            preferredChannel: true,
+<<<<<<< HEAD
+          },
+        },
+        procedure: {
+          select: {
+            name: true,
+            code: true,
+          },
+        },
+        performedBy: {
+          select: {
+            firstName: true,
+            lastName: true,
+=======
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
+          },
+        },
         reminders: {
           where: {
             status: {
+<<<<<<< HEAD
               in: [
                 ReminderStatus.SENT,
                 ReminderStatus.DELIVERED,
                 ReminderStatus.READ,
               ],
+=======
+              in: [ReminderStatus.SENT, ReminderStatus.DELIVERED, ReminderStatus.READ],
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
             },
           },
           orderBy: {
@@ -150,7 +181,11 @@ export class UnresponsiveService {
       );
 
       const daysOverdueControl = Math.floor(
+<<<<<<< HEAD
         (now.getTime() - item.followUpDueDate.getTime()) / (1000 * 60 * 60 * 24)
+=======
+        (now.getTime() - proc.followUpDueDate.getTime()) / (1000 * 60 * 60 * 24)
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
       );
 
       const channelsAttempted = Array.from(
@@ -168,7 +203,12 @@ export class UnresponsiveService {
         urgencyLevel = 'HIGH';
       }
 
+      const dentistName = proc.performedBy
+        ? `${proc.performedBy.firstName} ${proc.performedBy.lastName}`
+        : null;
+
       unresponsiveList.push({
+<<<<<<< HEAD
         patientProcedureId: item.id,
         procedureName: item.procedure.name,
         procedureCode: item.procedure.code ?? null,
@@ -179,6 +219,18 @@ export class UnresponsiveService {
         patient: {
           ...item.patient,
           preferredChannel: String(item.patient.preferredChannel),
+=======
+        procedureId: proc.id,
+        procedureName: proc.procedure.name,
+        procedureCode: proc.procedure.code ?? null,
+        dentistName,
+        procedureDate: proc.procedureDate,
+        nextControlDate: proc.followUpDueDate,
+        procedureStatus: String(proc.status),
+        patient: {
+          ...proc.patient,
+          preferredChannel: String(proc.patient.preferredChannel),
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
         },
         firstNotificationSentAt: firstSentAt,
         lastNotificationSentAt: lastSentAt,
@@ -211,4 +263,9 @@ export class UnresponsiveService {
       patients: unresponsiveList,
     };
   }
+<<<<<<< HEAD
 }
+=======
+}
+
+>>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
