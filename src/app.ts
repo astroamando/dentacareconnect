@@ -8,6 +8,8 @@ import patientRouter from './routes/patient.routes';
 import procedureRouter from './routes/procedure.routes';
 import reminderRouter from './routes/reminder.routes';
 import unresponsiveRouter from './routes/unresponsive.routes';
+import dashboardRouter from './routes/dashboard.routes';
+import bookingRouter from './routes/booking.routes';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 
 const app: Application = express();
@@ -32,6 +34,8 @@ app.use('/api/patients', patientRouter);
 app.use('/api/procedures', procedureRouter);
 app.use('/api/reminders', reminderRouter);
 app.use('/api/unresponsive', unresponsiveRouter);
+app.use('/api/dashboard', dashboardRouter);
+app.use('/api/public/schedule', bookingRouter);
 
 // Error Handling Middlewares (Must be registered after all routes)
 app.use(notFoundHandler);

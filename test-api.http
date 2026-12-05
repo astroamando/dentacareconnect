@@ -115,3 +115,59 @@ Content-Type: application/json
 {
   "lookaheadDays": 10
 }
+
+### =========================================================================
+### TSK-401: PRUEBAS DE PACIENTES SIN RESPUESTA
+### =========================================================================
+
+### 1. Consultar pacientes sin respuesta (umbral por defecto: 5 días)
+GET http://localhost:5000/api/unresponsive
+Accept: application/json
+
+### 2. Prueba inmediata con thresholdDays=0 (detecta notificaciones enviadas hoy sin cita agendada)
+GET http://localhost:5000/api/unresponsive?thresholdDays=0
+Accept: application/json
+
+### 3. Filtrar por odontólogo tratante
+GET http://localhost:5000/api/unresponsive?thresholdDays=5&dentistName=Martinez
+Accept: application/json
+
+### =========================================================================
+### TSK-402: PRUEBAS DE ALERTAS DEL DASHBOARD
+### =========================================================================
+
+### 1. Obtener panel de alertas y KPIs para recepción (umbral por defecto: 5 días)
+GET http://localhost:5000/api/dashboard/alerts
+Accept: application/json
+
+### 2. Obtener alertas incluyendo notificaciones enviadas hoy (thresholdDays=0)
+GET http://localhost:5000/api/dashboard/alerts?thresholdDays=0
+Accept: application/json
+
+### 3. Registrar gestión manual de recepción sobre una alerta
+POST http://localhost:5000/api/dashboard/alerts/PEGA_AQUI_EL_UUID_DEL_PROCEDIMIENTO/follow-up
+Content-Type: application/json
+
+{
+  "actionType": "CALLED_PATIENT",
+  "staffName": "Andrea Morales",
+  "notes": "Paciente confirma disponibilidad para asistir este martes en la mañana."
+}
+
+### =========================================================================
+### TSK-403: PRUEBAS DE RESERVA DE CITAS
+### =========================================================================
+
+### 1. Consultar contexto del procedimiento y horarios disponibles por bookingToken
+# @name getScheduleContext
+GET http://localhost:5000/api/public/schedule/PEGA_AQUI_EL_BOOKING_TOKEN_UUID
+Accept: application/json
+
+### 2. Confirmar o reprogramar la cita en uno de los horarios disponibles
+POST http://localhost:5000/api/public/schedule/PEGA_AQUI_EL_BOOKING_TOKEN_UUID
+Content-Type: application/json
+
+{
+  "scheduledAt": "{{getScheduleContext.response.body.$.data.availableSlots[0].slots[0]}}",
+  "notes": "Confirmo asistencia para mi control odontológico."
+}
