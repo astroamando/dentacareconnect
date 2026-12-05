@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import BookingForm from "@/components/BookingForm";
 
@@ -77,9 +78,20 @@ export default function Home() {
             </p>
           </div>
 
-          <span className="rounded-full bg-teal-800 px-4 py-2 text-sm">
-            Patient Portal
-          </span>
+          <nav
+            aria-label="Portal navigation"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-teal-800">
+              Patient Portal
+            </span>
+            <Link
+              href="/admin/analytics"
+              className="rounded-full bg-teal-800/70 px-4 py-2 text-sm font-medium text-teal-100 transition hover:bg-teal-800 hover:text-white"
+            >
+              Admin Analytics
+            </Link>
+          </nav>
         </div>
       </header>
 

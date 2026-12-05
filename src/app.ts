@@ -8,6 +8,7 @@ import patientRouter from './routes/patient.routes';
 import procedureRouter from './routes/procedure.routes';
 import reminderRouter from './routes/reminder.routes';
 import unresponsiveRouter from './routes/unresponsive.routes';
+import analyticsRouter from './routes/analytics.routes';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 
 const app: Application = express();
@@ -19,6 +20,7 @@ app.use(
     origin: env.CLIENT_URL,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: ['Content-Disposition'],
     credentials: true,
   })
 );
@@ -32,6 +34,7 @@ app.use('/api/patients', patientRouter);
 app.use('/api/procedures', procedureRouter);
 app.use('/api/reminders', reminderRouter);
 app.use('/api/unresponsive', unresponsiveRouter);
+app.use('/api/analytics', analyticsRouter);
 
 // Error Handling Middlewares (Must be registered after all routes)
 app.use(notFoundHandler);
