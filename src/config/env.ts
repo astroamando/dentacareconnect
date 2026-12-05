@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+﻿import dotenv from 'dotenv';
 
 dotenv.config();
 
@@ -39,3 +39,4 @@ export const env = {
   REMINDER_COOLDOWN_HOURS: Number(process.env.REMINDER_COOLDOWN_HOURS) || 24,
   UNRESPONSIVE_THRESHOLD_DAYS: Number(process.env.UNRESPONSIVE_THRESHOLD_DAYS) || 5,
 };
+

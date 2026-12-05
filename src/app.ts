@@ -1,4 +1,4 @@
-import express, { Application } from 'express';
+﻿import express, { Application } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -24,7 +24,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(morgan('dev'));
+app.use(morgan('dev', { skip: req => req.path.startsWith('/api/bookings/') }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -41,3 +41,4 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
+
