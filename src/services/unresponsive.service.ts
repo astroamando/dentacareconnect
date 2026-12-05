@@ -1,4 +1,5 @@
-﻿import prisma from '../config/prisma';
+import { AppointmentStatus, ReminderStatus, TreatmentStatus } from '@prisma/client';
+import prisma from '../config/prisma';
 import { env } from '../config/env';
 
 export interface UnresponsiveQueryFilters {
@@ -18,10 +19,9 @@ export interface UnresponsivePatientItem {
     id: string;
     firstName: string;
     lastName: string;
-    documentId: string | null;
-    email: string | null;
+    email: string;
     phone: string;
-    whatsappNumber: string | null;
+    preferredChannel: string;
   };
   firstNotificationSentAt: Date;
   lastNotificationSentAt: Date;
@@ -44,29 +44,32 @@ export class UnresponsiveService {
 
     const candidateProcedures = await prisma.patientProcedure.findMany({
       where: {
-        // Procedure is still open (not yet scheduled, completed, or cancelled)
         status: {
-          in: ['PENDING_FOLLOWUP', 'OVERDUE'],
+          in: [TreatmentStatus.PENDING_FOLLOWUP, TreatmentStatus.OVERDUE],
         },
         ...(filters?.dentistName && {
-          performedBy: { firstName: {
-            contains: filters.dentistName,
-            mode: 'insensitive', },
+          performedBy: {
+            OR: [
+              { firstName: { contains: filters.dentistName, mode: 'insensitive' } },
+              { lastName: { contains: filters.dentistName, mode: 'insensitive' } },
+            ],
           },
         }),
-        // Exclude any procedure that already has an active or completed appointment
         appointments: {
           none: {
             status: {
-              in: ['PENDING', 'CONFIRMED', 'COMPLETED'],
+              in: [
+                AppointmentStatus.PENDING,
+                AppointmentStatus.CONFIRMED,
+                AppointmentStatus.COMPLETED,
+              ],
             },
           },
         },
-        // Must have at least one successful notification dispatched >= thresholdDays ago
         reminders: {
           some: {
             status: {
-              in: ['SENT', 'DELIVERED'],
+              in: [ReminderStatus.SENT, ReminderStatus.DELIVERED, ReminderStatus.READ],
             },
             createdAt: {
               lte: cutoffDate,
@@ -74,7 +77,19 @@ export class UnresponsiveService {
           },
         },
       },
-      include: { procedure: true, performedBy: true,
+      include: {
+        procedure: {
+          select: {
+            name: true,
+            code: true,
+          },
+        },
+        performedBy: {
+          select: {
+            firstName: true,
+            lastName: true,
+          },
+        },
         patient: {
           select: {
             id: true,
@@ -82,12 +97,13 @@ export class UnresponsiveService {
             lastName: true,
             email: true,
             phone: true,
+            preferredChannel: true,
           },
         },
         reminders: {
           where: {
             status: {
-              in: ['SENT', 'DELIVERED'],
+              in: [ReminderStatus.SENT, ReminderStatus.DELIVERED, ReminderStatus.READ],
             },
           },
           orderBy: {
@@ -113,7 +129,6 @@ export class UnresponsiveService {
       const firstSentAt = firstReminder.sentAt ?? firstReminder.createdAt;
       const lastSentAt = lastReminder.sentAt ?? lastReminder.createdAt;
 
-      // Double-check exact elapsed time using sentAt (or createdAt fallback)
       if (firstSentAt > cutoffDate) {
         continue;
       }
@@ -137,15 +152,22 @@ export class UnresponsiveService {
         urgencyLevel = 'HIGH';
       }
 
+      const dentistName = proc.performedBy
+        ? `${proc.performedBy.firstName} ${proc.performedBy.lastName}`
+        : null;
+
       unresponsiveList.push({
         procedureId: proc.id,
         procedureName: proc.procedure.name,
         procedureCode: proc.procedure.code ?? null,
-        dentistName: proc.performedBy ? proc.performedBy.firstName + ' ' + proc.performedBy.lastName : null,
+        dentistName,
         procedureDate: proc.procedureDate,
         nextControlDate: proc.followUpDueDate,
         procedureStatus: String(proc.status),
-        patient: { ...proc.patient, documentId: null, whatsappNumber: null },
+        patient: {
+          ...proc.patient,
+          preferredChannel: String(proc.patient.preferredChannel),
+        },
         firstNotificationSentAt: firstSentAt,
         lastNotificationSentAt: lastSentAt,
         totalRemindersSent: proc.reminders.length,
