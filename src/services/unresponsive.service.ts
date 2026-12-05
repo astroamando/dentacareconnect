@@ -1,4 +1,4 @@
-import prisma from '../config/prisma';
+﻿import prisma from '../config/prisma';
 import { env } from '../config/env';
 
 export interface UnresponsiveQueryFilters {
@@ -42,23 +42,23 @@ export class UnresponsiveService {
     const now = new Date();
     const cutoffDate = new Date(now.getTime() - thresholdDays * 24 * 60 * 60 * 1000);
 
-    const candidateProcedures = await prisma.procedure.findMany({
+    const candidateProcedures = await prisma.patientProcedure.findMany({
       where: {
         // Procedure is still open (not yet scheduled, completed, or cancelled)
         status: {
-          in: ['PENDING', 'NOTIFIED'],
+          in: ['PENDING_FOLLOWUP', 'OVERDUE'],
         },
         ...(filters?.dentistName && {
-          dentistName: {
+          performedBy: { firstName: {
             contains: filters.dentistName,
-            mode: 'insensitive',
+            mode: 'insensitive', },
           },
         }),
         // Exclude any procedure that already has an active or completed appointment
         appointments: {
           none: {
             status: {
-              in: ['SCHEDULED', 'CONFIRMED', 'COMPLETED'],
+              in: ['PENDING', 'CONFIRMED', 'COMPLETED'],
             },
           },
         },
@@ -74,16 +74,14 @@ export class UnresponsiveService {
           },
         },
       },
-      include: {
+      include: { procedure: true, performedBy: true,
         patient: {
           select: {
             id: true,
             firstName: true,
             lastName: true,
-            documentId: true,
             email: true,
             phone: true,
-            whatsappNumber: true,
           },
         },
         reminders: {
@@ -98,7 +96,7 @@ export class UnresponsiveService {
         },
       },
       orderBy: {
-        nextControlDate: 'asc',
+        followUpDueDate: 'asc',
       },
     });
 
@@ -125,7 +123,7 @@ export class UnresponsiveService {
       );
 
       const daysOverdueControl = Math.floor(
-        (now.getTime() - proc.nextControlDate.getTime()) / (1000 * 60 * 60 * 24)
+        (now.getTime() - proc.followUpDueDate.getTime()) / (1000 * 60 * 60 * 24)
       );
 
       const channelsAttempted = Array.from(
@@ -141,13 +139,13 @@ export class UnresponsiveService {
 
       unresponsiveList.push({
         procedureId: proc.id,
-        procedureName: proc.procedureName,
-        procedureCode: proc.procedureCode ?? null,
-        dentistName: proc.dentistName ?? null,
+        procedureName: proc.procedure.name,
+        procedureCode: proc.procedure.code ?? null,
+        dentistName: proc.performedBy ? proc.performedBy.firstName + ' ' + proc.performedBy.lastName : null,
         procedureDate: proc.procedureDate,
-        nextControlDate: proc.nextControlDate,
+        nextControlDate: proc.followUpDueDate,
         procedureStatus: String(proc.status),
-        patient: proc.patient,
+        patient: { ...proc.patient, documentId: null, whatsappNumber: null },
         firstNotificationSentAt: firstSentAt,
         lastNotificationSentAt: lastSentAt,
         totalRemindersSent: proc.reminders.length,
@@ -181,3 +179,4 @@ export class UnresponsiveService {
     };
   }
 }
+
