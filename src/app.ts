@@ -1,4 +1,4 @@
-import express, { Application } from 'express';
+﻿import express, { Application } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -8,6 +8,7 @@ import patientRouter from './routes/patient.routes';
 import procedureRouter from './routes/procedure.routes';
 import reminderRouter from './routes/reminder.routes';
 import unresponsiveRouter from './routes/unresponsive.routes';
+import bookingRouter from './routes/booking.routes';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 
 const app: Application = express();
@@ -22,7 +23,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(morgan('dev'));
+app.use(morgan('dev', { skip: req => req.path.startsWith('/api/bookings/') }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -32,9 +33,11 @@ app.use('/api/patients', patientRouter);
 app.use('/api/procedures', procedureRouter);
 app.use('/api/reminders', reminderRouter);
 app.use('/api/unresponsive', unresponsiveRouter);
+app.use('/api/bookings', bookingRouter);
 
 // Error Handling Middlewares (Must be registered after all routes)
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
+
