@@ -40,14 +40,9 @@
     "helmet": "^7.1.0",
     "morgan": "^1.10.0",
     "node-cron": "^4.6.0",
-<<<<<<< HEAD
-    "resend": "^6.41.0",
-    "twilio": "^6.3.1"
-=======
     "pdfkit": "^0.21.0",
     "resend": "^6.41.0",
     "twilio": "^6.4.0"
->>>>>>> 778ce6f42ad8f3133b246e60b66f7ddc295b8c8e
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
