@@ -112,7 +112,7 @@ export class WhatsAppService {
     const formattedFrom = this.formatWhatsAppNumber(env.TWILIO_WHATSAPP_FROM);
 
     const bookingToken = crypto.randomUUID();
-    const bookingLink = `${env.CLIENT_URL}/schedule/${bookingToken}`;
+    const bookingLink = `${env.CLIENT_URL}/book/${bookingToken}`;
 
     const messageBody =
       payload.customMessage?.trim() ||
