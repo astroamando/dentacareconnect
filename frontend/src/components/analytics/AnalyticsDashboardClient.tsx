@@ -126,6 +126,18 @@ export default function AnalyticsDashboardClient() {
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-teal-800">
               Admin Analytics
             </span>
+            <Link
+              href="/admin/alerts"
+              className="rounded-full bg-teal-800/70 px-4 py-2 text-sm font-medium text-teal-100 transition hover:bg-teal-800 hover:text-white"
+            >
+              Reception Alerts
+            </Link>
+            <Link
+              href="/admin/appointments"
+              className="rounded-full bg-teal-800/70 px-4 py-2 text-sm font-medium text-teal-100 transition hover:bg-teal-800 hover:text-white"
+            >
+              Appointments
+            </Link>
           </nav>
         </div>
       </header>

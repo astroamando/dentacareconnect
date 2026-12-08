@@ -91,6 +91,12 @@ export default function Home() {
             >
               Admin Analytics
             </Link>
+            <Link
+              href="/admin/alerts"
+              className="rounded-full bg-teal-800/70 px-4 py-2 text-sm font-medium text-teal-100 transition hover:bg-teal-800 hover:text-white"
+            >
+              Reception Alerts
+            </Link>
           </nav>
         </div>
       </header>
