@@ -6,6 +6,9 @@ import {
   ControlEngineRunResult,
   SchedulerStatus,
 } from '../types/controlEngine.types';
+import { ensureDbConnection } from '../config/prisma';
+
+
 
 export type ControlEngineTrigger = 'cron' | 'manual';
 
@@ -48,6 +51,7 @@ export const executeControlEngineJob = async (
   trigger: ControlEngineTrigger = 'cron',
   options: ControlEngineRunOptions = {}
 ): Promise<ControlEngineRunResult | null> => {
+  await ensureDbConnection();
   if (isExecuting) {
     logStructured('warn', 'control_engine_run_skipped_overlap', { trigger });
     return null;

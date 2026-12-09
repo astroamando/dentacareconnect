@@ -12,6 +12,7 @@ import unresponsiveRouter from './routes/unresponsive.routes';
 import dashboardRouter from './routes/dashboard.routes';
 import bookingRouter from './routes/booking.routes';
 import analyticsRouter from './routes/analytics.routes';
+import appointmentRouter from './routes/appointment.routes';
 import { notFoundHandler, errorHandler } from './middlewares/error.middleware';
 
 const app: Application = express();
@@ -55,6 +56,9 @@ app.use('/api/public/schedule', bookingRouter);
 
 // Analytics Routes
 app.use('/api/analytics', analyticsRouter);
+app.use('/api/bookings', bookingRouter);
+app.use('/api/analytics', analyticsRouter);
+app.use('/api/appointments', appointmentRouter);
 
 // Error Handling Middlewares
 app.use(notFoundHandler);

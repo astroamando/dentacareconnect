@@ -2,6 +2,7 @@ import cron, { ScheduledTask } from 'node-cron';
 import prisma from '../config/prisma';
 import { env } from '../config/env';
 import { NotificationDispatcherService } from '../services/notification-dispatcher.service';
+import { ensureDbConnection } from '../config/prisma';
 
 export interface CronRunSummary {
   startedAt: string;
@@ -28,6 +29,7 @@ export class ReminderCronJob {
   private static lastRunSummary: CronRunSummary | null = null;
 
   static async executeDailyReminderSweep(customLookaheadDays?: number): Promise<CronRunSummary> {
+    await ensureDbConnection();
     if (this.isRunning) {
       throw new Error('Daily reminder sweep is already in progress.');
     }

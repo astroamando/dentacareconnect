@@ -23,9 +23,6 @@ export interface LogReceptionistFollowUpPayload {
 }
 
 export class DashboardAlertService {
-  /**
-   * TSK-402: Build consolidated receptionist dashboard alerts & KPI metrics
-   */
   static async getReceptionistDashboardAlerts(thresholdDays?: number) {
     const effectiveThreshold = thresholdDays ?? env.UNRESPONSIVE_THRESHOLD_DAYS;
     const now = new Date();
@@ -154,61 +151,107 @@ export class DashboardAlertService {
       }),
     ]);
 
+    // Fetch latest notes & escalation info for all involved PatientProcedures
+    const allProcedureIds = Array.from(
+      new Set([
+        ...unresponsiveReport.patients.map((p) => p.patientProcedureId),
+        ...failedReminders
+          .filter((r) => r.patientProcedureId)
+          .map((r) => r.patientProcedureId!),
+        ...dueTodayProcedures.map((p) => p.id),
+      ])
+    );
+
+    const procedureMetaList = await prisma.patientProcedure.findMany({
+      where: { id: { in: allProcedureIds } },
+      select: {
+        id: true,
+        notes: true,
+        reminders: {
+          select: { isEscalated: true, escalatedAt: true },
+          where: { isEscalated: true },
+          take: 1,
+        },
+      },
+    });
+
+    const metaMap = new Map(procedureMetaList.map((m) => [m.id, m]));
+
     const actionQueue = [
-      ...unresponsiveReport.patients.map((item) => ({
-        alertId: `UNRESPONSIVE-${item.patientProcedureId}`,
-        alertType: 'UNRESPONSIVE_PATIENT' as const,
-        priority: item.urgencyLevel,
-        title: `${item.patient.firstName} ${item.patient.lastName} sin respuesta (${item.daysSinceFirstNotification}d)`,
-        description: `Notificado por ${item.channelsAttempted.join('/')} para control de ${item.procedureName} sin agendar cita.`,
-        recommendedAction: 'Llamar al paciente para agendar manualmente su control odontológico.',
-        patientProcedureId: item.patientProcedureId,
-        patient: item.patient,
-        procedureName: item.procedureName,
-        dentistName: item.dentistName,
-        followUpDueDate: item.followUpDueDate,
-        daysElapsed: item.daysSinceFirstNotification,
-      })),
+      ...unresponsiveReport.patients.map((item) => {
+        const meta = metaMap.get(item.patientProcedureId);
+        return {
+          alertId: `UNRESPONSIVE-${item.patientProcedureId}`,
+          alertType: 'UNRESPONSIVE_PATIENT' as const,
+          priority: item.urgencyLevel,
+          title: `${item.patient.firstName} ${item.patient.lastName} sin respuesta (${item.daysSinceFirstNotification}d)`,
+          description: `Notificado por ${item.channelsAttempted.join('/')} para control de ${item.procedureName} sin agendar cita.`,
+          recommendedAction:
+            'Llamar al paciente para agendar manualmente su control odontológico.',
+          patientProcedureId: item.patientProcedureId,
+          patient: item.patient,
+          procedureName: item.procedureName,
+          dentistName: item.dentistName,
+          followUpDueDate: item.followUpDueDate,
+          daysElapsed: item.daysSinceFirstNotification,
+          outreachNotes: meta?.notes ?? null,
+          isEscalated: (meta?.reminders.length ?? 0) > 0,
+        };
+      }),
       ...failedReminders
         .filter((rem) => rem.patientProcedure !== null)
-        .map((rem) => ({
-          alertId: `DELIVERY_FAILED-${rem.id}`,
-          alertType: 'NOTIFICATION_DELIVERY_FAILED' as const,
-          priority: 'HIGH' as const,
-          title: `Fallo de entrega (${rem.channel}) - ${rem.patient.firstName} ${rem.patient.lastName}`,
-          description: rem.errorMessage || `No se pudo entregar notificación al ${rem.patient.phone}.`,
-          recommendedAction: 'Verificar número telefónico del paciente o contactar por llamada directa.',
-          patientProcedureId: rem.patientProcedureId!,
+        .map((rem) => {
+          const meta = metaMap.get(rem.patientProcedureId!);
+          return {
+            alertId: `DELIVERY_FAILED-${rem.id}`,
+            alertType: 'NOTIFICATION_DELIVERY_FAILED' as const,
+            priority: 'HIGH' as const,
+            title: `Fallo de entrega (${rem.channel}) - ${rem.patient.firstName} ${rem.patient.lastName}`,
+            description:
+              rem.errorMessage ||
+              `No se pudo entregar notificación al ${rem.patient.phone}.`,
+            recommendedAction:
+              'Verificar número telefónico del paciente o contactar por llamada directa.',
+            patientProcedureId: rem.patientProcedureId!,
+            patient: {
+              ...rem.patient,
+              preferredChannel: String(rem.patient.preferredChannel),
+            },
+            procedureName: rem.patientProcedure!.procedure.name,
+            dentistName: null,
+            followUpDueDate: rem.patientProcedure!.followUpDueDate,
+            daysElapsed: Math.floor(
+              (now.getTime() - rem.createdAt.getTime()) / (1000 * 60 * 60 * 24)
+            ),
+            outreachNotes: meta?.notes ?? null,
+            isEscalated: (meta?.reminders.length ?? 0) > 0,
+          };
+        }),
+      ...dueTodayProcedures.map((proc) => {
+        const meta = metaMap.get(proc.id);
+        return {
+          alertId: `DUE_TODAY-${proc.id}`,
+          alertType: 'CONTROL_DUE_TODAY_UNBOOKED' as const,
+          priority: 'MODERATE' as const,
+          title: `Control sugerido HOY sin cita - ${proc.patient.firstName} ${proc.patient.lastName}`,
+          description: `El control para ${proc.procedure.name} cumple plazo hoy y aún no tiene horario reservado.`,
+          recommendedAction:
+            'Confirmar disponibilidad con el paciente durante el turno de hoy.',
+          patientProcedureId: proc.id,
           patient: {
-            ...rem.patient,
-            preferredChannel: String(rem.patient.preferredChannel),
+            ...proc.patient,
+            preferredChannel: String(proc.patient.preferredChannel),
           },
-          procedureName: rem.patientProcedure!.procedure.name,
-          dentistName: null,
-          followUpDueDate: rem.patientProcedure!.followUpDueDate,
-          daysElapsed: Math.floor(
-            (now.getTime() - rem.createdAt.getTime()) / (1000 * 60 * 60 * 24)
-          ),
-        })),
-      ...dueTodayProcedures.map((proc) => ({
-        alertId: `DUE_TODAY-${proc.id}`,
-        alertType: 'CONTROL_DUE_TODAY_UNBOOKED' as const,
-        priority: 'MODERATE' as const,
-        title: `Control sugerido HOY sin cita - ${proc.patient.firstName} ${proc.patient.lastName}`,
-        description: `El control para ${proc.procedure.name} cumple plazo hoy y aún no tiene horario reservado.`,
-        recommendedAction: 'Confirmar disponibilidad con el paciente durante el turno de hoy.',
-        patientProcedureId: proc.id,
-        patient: {
-          ...proc.patient,
-          preferredChannel: String(proc.patient.preferredChannel),
-        },
-        procedureName: proc.procedure.name,
-        dentistName: proc.performedBy
-          ? `${proc.performedBy.firstName} ${proc.performedBy.lastName}`
-          : null,
-        followUpDueDate: proc.followUpDueDate,
-        daysElapsed: 0,
-      })),
+          procedureName: proc.procedure.name,
+          dentistName: proc.performedBy
+            ? `${proc.performedBy.firstName} ${proc.performedBy.lastName}`
+            : null,
+          followUpDueDate: proc.followUpDueDate,
+          daysElapsed: 0,
+          outreachNotes: meta?.notes ?? null,
+          isEscalated: (meta?.reminders.length ?? 0) > 0,
+        };
+      }),
     ];
 
     const priorityRank: Record<string, number> = {
@@ -224,8 +267,10 @@ export class DashboardAlertService {
       kpis: {
         totalActivePatients,
         scheduledAppointmentsCount,
-        unresponsivePatientsCount: unresponsiveReport.summary.totalUnresponsivePatients,
-        criticalEscalationsCount: unresponsiveReport.summary.byUrgency.CRITICAL,
+        unresponsivePatientsCount:
+          unresponsiveReport.summary.totalUnresponsivePatients,
+        criticalEscalationsCount:
+          unresponsiveReport.summary.byUrgency.CRITICAL,
         failedDeliveriesCount: failedReminders.length,
         dueTodayUnbookedCount: dueTodayProcedures.length,
         totalOpenAlerts: actionQueue.length,
@@ -236,7 +281,6 @@ export class DashboardAlertService {
 
   /**
    * TSK-402: Record receptionist manual intervention on a PatientProcedure alert
-   * Updates procedure notes, status (if dismissed), and marks associated reminders as escalated.
    */
   static async logReceptionistFollowUp(payload: LogReceptionistFollowUpPayload) {
     const patientProcedure = await prisma.patientProcedure.findUnique({
@@ -260,7 +304,10 @@ export class DashboardAlertService {
     });
 
     if (!patientProcedure) {
-      throw new ApiError(404, `PatientProcedure with ID ${payload.procedureId} not found.`);
+      throw new ApiError(
+        404,
+        `PatientProcedure with ID ${payload.procedureId} not found.`
+      );
     }
 
     const now = new Date();
@@ -272,13 +319,16 @@ export class DashboardAlertService {
       ? `${patientProcedure.notes}\n${noteEntry}`
       : noteEntry;
 
-    const nextStatus =
-      payload.actionType === 'DISMISSED_NO_LONGER_REQUIRED'
-        ? TreatmentStatus.CANCELLED
-        : patientProcedure.status;
+    // Determine next TreatmentStatus based on receptionist action
+    let nextStatus = patientProcedure.status;
+    if (payload.actionType === 'DISMISSED_NO_LONGER_REQUIRED') {
+      nextStatus = TreatmentStatus.CANCELLED;
+    } else if (payload.actionType === 'RESCHEDULED_BY_PHONE') {
+      nextStatus = TreatmentStatus.FOLLOWUP_SCHEDULED;
+    }
 
-    const [updatedProcedure] = await prisma.$transaction([
-      prisma.patientProcedure.update({
+    const updatedProcedure = await prisma.$transaction(async (tx) => {
+      const proc = await tx.patientProcedure.update({
         where: { id: payload.procedureId },
         data: {
           notes: updatedNotes,
@@ -300,19 +350,54 @@ export class DashboardAlertService {
             },
           },
         },
-      }),
-      prisma.reminder.updateMany({
+      });
+
+      // If rescheduled by phone, create an appointment record if none exists
+      if (payload.actionType === 'RESCHEDULED_BY_PHONE') {
+        const existingAppt = await tx.appointment.findFirst({
+          where: {
+            patientProcedureId: payload.procedureId,
+            status: {
+              in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
+            },
+          },
+        });
+
+        if (!existingAppt) {
+          const defaultSlot = new Date(
+            Math.max(
+              patientProcedure.followUpDueDate.getTime(),
+              now.getTime() + 24 * 60 * 60 * 1000
+            )
+          );
+          await tx.appointment.create({
+            data: {
+              patientId: patientProcedure.patientId,
+              patientProcedureId: payload.procedureId,
+              userId: patientProcedure.performedById,
+              scheduledAt: defaultSlot,
+              durationMinutes: 30,
+              status: AppointmentStatus.CONFIRMED,
+              notes: noteEntry,
+            },
+          });
+        }
+      }
+
+      // Mark associated reminders as escalated with audit notes
+      await tx.reminder.updateMany({
         where: {
           patientProcedureId: payload.procedureId,
-          isEscalated: false,
         },
         data: {
           isEscalated: true,
           escalatedAt: now,
           escalationNotes: noteEntry,
         },
-      }),
-    ]);
+      });
+
+      return proc;
+    });
 
     return {
       loggedEntry: noteEntry,

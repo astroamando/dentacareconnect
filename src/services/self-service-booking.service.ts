@@ -218,6 +218,81 @@ export class SelfServiceBookingService {
   }
 
   /**
+   * Retrieve available 30-minute clinic slots for a single specific date (YYYY-MM-DD)
+   * Compatible with GET /api/bookings/:token/slots?date=YYYY-MM-DD
+   */
+  static async getAvailableSlotsForDate(bookingToken: string, dateStr: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      throw new ApiError(400, 'Query parameter "date" must use YYYY-MM-DD format.');
+    }
+
+    const reminder = await prisma.reminder.findUnique({
+      where: { bookingToken },
+      include: {
+        patientProcedure: true,
+      },
+    });
+
+    if (!reminder || !reminder.patientProcedure) {
+      throw new ApiError(404, 'Invalid or expired booking token.');
+    }
+
+    const targetDate = new Date(`${dateStr}T00:00:00.000-05:00`);
+    if (isNaN(targetDate.getTime())) {
+      throw new ApiError(400, 'Invalid calendar date.');
+    }
+
+    // Clinic closed on Sundays (0)
+    if (targetDate.getUTCDay() === 0 && new Date(`${dateStr}T12:00:00.000-05:00`).getDay() === 0) {
+      return [];
+    }
+
+    const dayStart = new Date(`${dateStr}T00:00:00.000-05:00`);
+    const dayEnd = new Date(`${dateStr}T23:59:59.999-05:00`);
+    const now = new Date();
+
+    const existingAppointments = await prisma.appointment.findMany({
+      where: {
+        status: {
+          in: [AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED],
+        },
+        scheduledAt: {
+          gte: dayStart,
+          lte: dayEnd,
+        },
+        ...(reminder.patientProcedure.performedById && {
+          userId: reminder.patientProcedure.performedById,
+        }),
+      },
+      select: {
+        scheduledAt: true,
+      },
+    });
+
+    const occupiedTimestamps = new Set(
+      existingAppointments.map((appt) => appt.scheduledAt.toISOString())
+    );
+
+    const clinicHours = [8, 9, 10, 11, 14, 15, 16, 17];
+    const clinicMinutes = [0, 30];
+    const slots: string[] = [];
+
+    for (const hour of clinicHours) {
+      for (const minute of clinicMinutes) {
+        const hh = String(hour).padStart(2, '0');
+        const min = String(minute).padStart(2, '0');
+        const slotIso = new Date(`${dateStr}T${hh}:${min}:00.000-05:00`).toISOString();
+
+        if (!occupiedTimestamps.has(slotIso) && new Date(slotIso) > now) {
+          slots.push(slotIso);
+        }
+      }
+    }
+
+    return slots;
+  }
+
+  /**
    * TSK-304 (Step 2): Book or reschedule an appointment via self-service bookingToken
    * Atomically creates the Appointment, links it to the Reminder, updates PatientProcedure
    * to FOLLOWUP_SCHEDULED, and clears any open escalation flags.
