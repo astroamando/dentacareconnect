@@ -1,4 +1,5 @@
-﻿import express, { Application } from 'express';
+﻿
+import express, { Application } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -18,6 +19,7 @@ const app: Application = express();
 
 // Global Security & Utility Middlewares
 app.use(helmet());
+
 app.use(
   cors({
     origin: env.CLIENT_URL,
@@ -27,7 +29,16 @@ app.use(
     credentials: true,
   })
 );
-app.use(morgan('dev', { skip: req => req.path.startsWith('/api/bookings/') }));
+
+// Prevent sensitive booking tokens from appearing in request logs.
+app.use(
+  morgan('dev', {
+    skip: req =>
+      req.path.startsWith('/api/bookings/') ||
+      req.path.startsWith('/api/public/schedule/'),
+  })
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -38,14 +49,19 @@ app.use('/api/procedures', procedureRouter);
 app.use('/api/reminders', reminderRouter);
 app.use('/api/unresponsive', unresponsiveRouter);
 app.use('/api/dashboard', dashboardRouter);
+
+// Patient Self-Service Booking Routes
+app.use('/api/bookings', bookingRouter);
 app.use('/api/public/schedule', bookingRouter);
+
+// Analytics Routes
+app.use('/api/analytics', analyticsRouter);
 app.use('/api/bookings', bookingRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/appointments', appointmentRouter);
 
-// Error Handling Middlewares (Must be registered after all routes)
+// Error Handling Middlewares
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
-

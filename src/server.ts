@@ -21,7 +21,12 @@ const startServer = async (): Promise<void> => {
       console.log(`=================================`);
 
       startControlEngineScheduler();
-      ReminderCronJob.start();
+
+      if (env.ENABLE_CRON) {
+        ReminderCronJob.start();
+      } else {
+        console.log('[CRON] Automated Daily Reminder Job disabled.');
+      }
     });
 
     const shutdown = async (signal: string): Promise<void> => {
