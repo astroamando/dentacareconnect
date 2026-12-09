@@ -45,10 +45,6 @@ export const env = {
     process.env.EMAIL_FROM ||
     'DentaCare Connect <onboarding@resend.dev>',
 
-  CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:3000',
-  APP_BASE_URL: process.env.APP_BASE_URL || 'http://localhost:3000',
-  EMAIL_PROVIDER: (process.env.EMAIL_PROVIDER || 'resend').toLowerCase(),
-  EMAIL_FROM: process.env.EMAIL_FROM || 'DentaCare Connect <onboarding@resend.dev>',
   RESEND_API_KEY: process.env.RESEND_API_KEY || '',
 
   ENABLE_CRON: parseBoolean(process.env.ENABLE_CRON, true),
@@ -58,7 +54,6 @@ export const env = {
   REMINDER_WINDOW_DAYS:
     parsePositiveInt(process.env.REMINDER_WINDOW_DAYS, 3),
 
-  REMINDER_WINDOW_DAYS: parsePositiveInt(process.env.REMINDER_WINDOW_DAYS, 7),
   TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID || '',
   TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN || '',
 

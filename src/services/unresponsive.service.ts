@@ -1,8 +1,8 @@
 
 import {
+  TreatmentStatus,
   AppointmentStatus,
   ReminderStatus,
-  TreatmentStatus,
 } from '@prisma/client';
 
 import prisma from '../config/prisma';
@@ -88,36 +88,6 @@ export class UnresponsiveService {
                   },
                 },
               ],
-    const cutoffDate = new Date(now.getTime() - thresholdDays * 24 * 60 * 60 * 1000);
-
-    const candidateProcedures = await prisma.patientProcedure.findMany({
-      where: {
-        status: {
-          in: [TreatmentStatus.PENDING_FOLLOWUP, TreatmentStatus.OVERDUE],
-        },
-        ...(filters?.dentistName && {
-          performedBy: {
-            OR: [
-              { firstName: { contains: filters.dentistName, mode: 'insensitive' } },
-              { lastName: { contains: filters.dentistName, mode: 'insensitive' } },
-            ],
-          },
-        }),
-        appointments: {
-          none: {
-            status: {
-              in: [
-                AppointmentStatus.PENDING,
-                AppointmentStatus.CONFIRMED,
-                AppointmentStatus.COMPLETED,
-              ],
-            },
-          },
-        },
-        reminders: {
-          some: {
-            status: {
-              in: [ReminderStatus.SENT, ReminderStatus.DELIVERED, ReminderStatus.READ],
             },
           }),
 
@@ -168,35 +138,6 @@ export class UnresponsiveService {
               email: true,
               phone: true,
               preferredChannel: true,
-        },
-      },
-      include: {
-        procedure: {
-          select: {
-            name: true,
-            code: true,
-          },
-        },
-        performedBy: {
-          select: {
-            firstName: true,
-            lastName: true,
-          },
-        },
-        patient: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true,
-            preferredChannel: true,
-          },
-        },
-        reminders: {
-          where: {
-            status: {
-              in: [ReminderStatus.SENT, ReminderStatus.DELIVERED, ReminderStatus.READ],
             },
           },
 
@@ -221,8 +162,6 @@ export class UnresponsiveService {
 
     for (const item of candidateTreatments) {
       if (item.reminders.length === 0) {
-    for (const item of candidateProcedures) {
-      if (!item.reminders || item.reminders.length === 0) {
         continue;
       }
 
@@ -254,7 +193,6 @@ export class UnresponsiveService {
       const daysOverdueControl = Math.floor(
         (now.getTime() - item.followUpDueDate.getTime()) /
           millisecondsPerDay
-        (now.getTime() - item.followUpDueDate.getTime()) / (1000 * 60 * 60 * 24)
       );
 
       const channelsAttempted = Array.from(
@@ -336,5 +274,4 @@ export class UnresponsiveService {
       patients: unresponsiveList,
     };
   }
-}
 }
