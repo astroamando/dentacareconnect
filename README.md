@@ -18,22 +18,27 @@ Each team member adds one favorite quote here.
 
 > “Through small and simple things, great things are brought about.” - Alma 36:37, chose by Bryan Santana
 
+## Documentation
 
-# 1. Install Prisma Client
+| Document | What it covers |
+|---|---|
+| [docs/SETUP.md](docs/SETUP.md) | Local setup, environment variables, running, deployment plan |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Four-layer architecture, data model, main flows |
+| [docs/API-REFERENCE.md](docs/API-REFERENCE.md) | Every REST endpoint |
+| [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | How clinic staff and patients use the system |
+| [docs/sprint-3-test-report.md](docs/sprint-3-test-report.md) | Test and security findings |
+| [docs/PRESENTATION-OUTLINE.md](docs/PRESENTATION-OUTLINE.md) | Slide outline for the CSE 499 evaluation |
 
->If running `npm install prisma @prisma/client` resulted in the installation of Prisma version 7 or higher (which changed how `PrismaClient` is exported or requires a `prisma.config.ts` file), please install a stable version 5 or 6 that matches your `package.json`:
+## Quick start
 
-npm install prisma@^5.22.0 @prisma/client@^5.22.0
+```bash
+npm install
+cp .env.example .env        # then fill in DATABASE_URL and DIRECT_URL
+docker compose up -d        # PostgreSQL 16
+npx prisma migrate deploy
+npm run prisma:seed
+npm run dev                 # API on http://localhost:5000
+cd frontend && npm install && npm run dev
+```
 
-
-# 2. Install Prisma CLI, Nodemon, and ts-node as development dependencies
-npm install -D prisma nodemon ts-node
-
-# 3. Initialize Prisma
-npx prisma init
-
-# 4. Important note if you installed Prisma 7+
-
-If you have installed Prisma 7 or higher, you may encounter changes in how `PrismaClient` is exported or the requirement of a `prisma.config.ts` file. To avoid compatibility issues, it is recommended to use Prisma version 5 or 6 as specified above.
-
-npx prisma generate
+See [docs/SETUP.md](docs/SETUP.md) for the details and common problems.
